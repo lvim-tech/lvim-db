@@ -303,10 +303,10 @@ end
 
 --- The editor window's winbar string for the current active connection — the NATIVE-SPLIT TITLE
 --- canon (the drawer's "DATABASES" band): the whole bar wears the blue peek-title tint (set as
---- WinBar in the window's winhighlight, below) and the text sits centred: `EDITOR ➤ <conn>`.
+--- WinBar in the window's winhighlight, below) and the text sits centred: `EDITOR 󰅂 <conn>`.
 ---@return string
 local function winbar_text()
-    local arrow = "➤" -- the set-wide separator/pointer
+    local arrow = "󰅂" -- the set-wide separator/pointer
     local name = state.active and (state.active:gsub("%%", "%%%%")) -- escape % against a `a%b` name
         or "(no connection)"
     return ("%%=EDITOR %s %s%%="):format(arrow, name)

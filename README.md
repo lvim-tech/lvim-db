@@ -413,7 +413,7 @@ cursor is hidden while the panel is focused (shown again in the code beside it).
 ### Result dock
 
 A bottom dock spanning the full width. Its header carries, on one row, the **title** on the left —
-`database ➤ object` for a table/collection browse (the connection name for an ad-hoc query) — and a
+`database 󰅂 object` for a table/collection browse (the connection name for an ad-hoc query) — and a
 **counter** on the right: `1–50/536`, which rows of the total are loaded. Below it are two tabs, the
 **result grid** and the **call log**, switchable with `r` / `L` (or by clicking the tab). Each view carries
 its **own footer buttons**:
@@ -467,7 +467,7 @@ the exception: a nested document / array edits as extended JSON, and an `ObjectI
 The workspace's top-right window is a real, editable SQL buffer that **persists across
 `:LvimDb close`/reopen** (unsaved SQL survives a teardown). It runs against the **active
 connection** — bound by connecting/selecting a connection in the tree and shown in the
-editor's **title band** (`EDITOR ➤ <conn>`, the blue centred winbar every lvim-tech panel
+editor's **title band** (`EDITOR 󰅂 <conn>`, the blue centred winbar every lvim-tech panel
 carries); with none bound, a run first opens a picker of the saved connections. Its keys are
 also **buttons** on a bar along the editor's bottom row — clickable, and rebuilt from the live
 `keys.editor` config.

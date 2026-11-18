@@ -48,8 +48,8 @@ local KIND = {
     set = { icon = "", hl = "LvimDbKey" }, -- redis set (nf-fa-th U+F00A)
     zset = { icon = "", hl = "LvimDbKey" }, -- redis sorted set (nf-fa-sort-numeric-asc U+F162)
 }
-local CARET_OPEN = "" -- nf-fa-caret_down U+F0D7
-local CARET_CLOSED = "" -- nf-fa-caret_right U+F0DA
+local CARET_OPEN = "󰅀" -- nf-md-chevron_down U+F0140
+local CARET_CLOSED = "󰅂" -- nf-md-chevron_right U+F0142
 local LOCK = "" -- nf-fa-lock U+F023 (link encrypted: native TLS or SSH tunnel)
 local UNLOCK = "" -- nf-fa-unlock U+F09C (link is plaintext)
 local ICON_DRIVER = "" -- nf-fa-cog U+F013 (the connection-info Driver row)

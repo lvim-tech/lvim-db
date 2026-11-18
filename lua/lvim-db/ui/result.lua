@@ -576,8 +576,8 @@ local function render()
     paint_cursor_row()
 end
 
---- The dock TITLE (left of the header): which database + object the current rows came from — `db ➤ object`
---- (`➤` the set-wide breadcrumb separator). Falls back to the connection name for an ad-hoc query (no
+--- The dock TITLE (left of the header): which database + object the current rows came from — `db 󰅂 object`
+--- (`󰅂` the set-wide breadcrumb separator). Falls back to the connection name for an ad-hoc query (no
 --- object), and names the call-log view when it is showing.
 ---@return string
 local function title_left()
@@ -588,7 +588,7 @@ local function title_left()
     local o = state.origin
     if o and o.object then
         local db = (o.schema and o.schema ~= "") and o.schema or (state.conn or "")
-        return db ~= "" and ("%s ➤ %s"):format(db, o.object) or o.object
+        return db ~= "" and ("%s 󰅂 %s"):format(db, o.object) or o.object
     end
     return state.conn or "Result"
 end
@@ -638,7 +638,7 @@ local function set_view(view)
     state.view = view
     render()
     -- The header carries BOTH the title/counter (a `title_counter` band) and the tabs, so rebuilding it is
-    -- the single "refresh the top of the dock" call — the active tab, the `db ➤ object` title and the range
+    -- the single "refresh the top of the dock" call — the active tab, the `db 󰅂 object` title and the range
     -- counter all re-derive from the new view.
     if state.surface and state.surface.set_header then
         pcall(state.surface.set_header, header_spec())
@@ -1941,7 +1941,7 @@ function header_spec()
     tabs.snap_active = true
     return {
         bars = {
-            -- The TITLE row: `db ➤ object` on the LEFT, the range counter (1–20/536) pushed to the RIGHT — a
+            -- The TITLE row: `db 󰅂 object` on the LEFT, the range counter (1–20/536) pushed to the RIGHT — a
             -- `title_counter` band (title_pos "left", `count` a live function re-read on every chrome render).
             -- This replaces the old centred brand: the title now says WHICH object the rows are, and the
             -- counter says WHICH of the total is on screen.
@@ -2304,7 +2304,7 @@ local function open_dock()
         dock = geom.dock,
         anchor = geom.anchor,
         -- No `title` on the surface: the title lives in the header's FIRST band (a `title_counter` row —
-        -- `db ➤ object` left, the 1–20/536 counter right — see `header_spec`), so a separate centred brand
+        -- `db 󰅂 object` left, the 1–20/536 counter right — see `header_spec`), so a separate centred brand
         -- would only duplicate it.
         size = geom.size,
         -- NO panel border on the result grid — `border = "none"` (not CONTENT_BORDER, the shared blank " "
