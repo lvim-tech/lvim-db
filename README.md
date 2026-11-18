@@ -515,6 +515,14 @@ Every driver presents results as uniform, paged tables of typed cells, so the gr
 renders any database identically. The whole result is buffered in the daemon and
 paged out to Neovim a page at a time (the editor only ever holds one page).
 
+## Icons
+
+Every icon this plugin draws is a Nerd Font glyph. When [lvim-icons](https://github.com/lvim-tech/lvim-icons)
+runs in `mode = "material"` and the terminal shows kitty unicode placeholders, the plugin's own UI glyphs are
+drawn as images of those same glyphs, in their own colours and with their columns kept; in `nerd` and `mix`
+they stay text. There is nothing to set here: the mode is lvim-icons' (`lvim-utils.icons.ui_text` does the
+work).
+
 ## License
 
 BSD-3-Clause. See `LICENSE`.

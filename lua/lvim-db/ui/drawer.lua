@@ -106,6 +106,21 @@ end
 
 -- ── render ───────────────────────────────────────────────────────────────────
 
+--- A glyph as its lvim-icons IMAGE where UI icons are images ("material"): the image cells and the image's
+--- group. A glyph with no image there comes back padded to the same two cells (rows stay aligned) and nil;
+--- in every other mode it comes back as given, with nil.
+---@param glyph string
+---@param group string
+---@return string text, string? img_hl
+local function ui_icon(glyph, group)
+    local ok, iconlib = pcall(require, "lvim-utils.icons")
+    if glyph == "" or not (ok and iconlib.ui_text) then
+        return glyph, nil
+    end
+    local t, h, img = iconlib.ui_text(glyph, group)
+    return t, img and h or nil
+end
+
 --- Append one visual row and record its descriptor.
 ---@param lines string[]
 ---@param hls table[]   {line, col_start, col_end, group}
@@ -139,6 +154,25 @@ local function push_row(
 )
     local indent = string.rep("  ", depth)
     local caret_str = caret ~= "" and (caret .. " ") or "  "
+    -- Glyphs as their lvim-icons IMAGES where UI icons are images ("material"), each painted with the image's
+    -- own group (its fg IS the image id). The caret image fills the caret's two cells (glyph + blank), so a
+    -- child's caret still sits under its parent's icon.
+    local caret_len = #caret
+    caret_hl = caret_hl or "LvimDbCaret"
+    if caret ~= "" then
+        local t, img_hl = ui_icon(caret, caret_hl)
+        if img_hl then
+            caret_str, caret_len, caret_hl = t, #t, img_hl
+        end
+    end
+    local icon_img
+    icon, icon_img = ui_icon(icon, icon_hl)
+    icon_hl = icon_img or icon_hl
+    if tail then
+        local tail_img
+        tail, tail_img = ui_icon(tail, tail_hl or "LvimDbCount")
+        tail_hl = tail_img or tail_hl
+    end
     local text = indent
         .. caret_str
         .. icon
@@ -151,7 +185,7 @@ local function push_row(
     local base = #indent
     -- caret
     if caret ~= "" then
-        hls[#hls + 1] = { lineno, base, base + #caret, caret_hl or "LvimDbCaret" }
+        hls[#hls + 1] = { lineno, base, base + caret_len, caret_hl }
     end
     local icon_start = base + #caret_str
     hls[#hls + 1] = { lineno, icon_start, icon_start + #icon, icon_hl }
@@ -1035,24 +1069,42 @@ local function connection_info(conn)
     -- Widen every KEY box to the longest `" <icon> <label>"` (display cells) + 1 trailing pad, so the tinted
     -- boxes form one aligned column. Every icon is a 3-byte / 1-cell Nerd glyph and labels are ASCII, so the
     -- BYTE length of each padded box is identical → one constant value column (`value_col`) to pin against.
+    -- Where UI icons are images ("material") each icon is its image (two cells, many bytes — and not the same
+    -- byte count for every image), so the widths come from what is drawn and the value column is kept PER ROW.
+    local ok_icons, iconlib = pcall(require, "lvim-utils.icons")
+    for _, r in ipairs(rows) do
+        local kb = info_groups(r[4])
+        local img_hl
+        r[1], img_hl = ui_icon(r[1], kb)
+        -- on the key box's tint: the image id in the foreground, the box's background behind it
+        r.img_hl = img_hl and (ok_icons and iconlib.on_bg({ image = true, hl = img_hl }, kb) or img_hl) or nil
+    end
     local keyw = 0
     for _, r in ipairs(rows) do
         keyw = math.max(keyw, vim.fn.strdisplaywidth(" " .. r[1] .. " " .. r[2]))
     end
     keyw = keyw + 1
 
-    local lines, hls, value_col = {}, {}, 0
+    local lines, hls, value_cols = {}, {}, {}
     for _, r in ipairs(rows) do
         local icon, label, value, color = r[1], r[2], r[3], r[4]
         local box = " " .. icon .. " " .. label
         box = box .. string.rep(" ", keyw - vim.fn.strdisplaywidth(box))
         -- One UNTINTED space separates the tinted key box from the value column, then the value starts.
         local box_bytes = #box
-        value_col = box_bytes + 1
+        local value_col = box_bytes + 1
         local ri = #lines
+        value_cols[ri + 1] = value_col
         lines[#lines + 1] = box .. " " .. value
         local kb, vg = info_groups(color)
-        hls[#hls + 1] = { ri, 0, box_bytes, kb } -- the tinted KEY box (icon + label + padding)
+        if r.img_hl then
+            -- the box split around the image: its tint stays under the image, the image id is its fg
+            hls[#hls + 1] = { ri, 0, 1, kb }
+            hls[#hls + 1] = { ri, 1, 1 + #icon, r.img_hl }
+            hls[#hls + 1] = { ri, 1 + #icon, box_bytes, kb }
+        else
+            hls[#hls + 1] = { ri, 0, box_bytes, kb } -- the tinted KEY box (icon + label + padding)
+        end
         hls[#hls + 1] = { ri, value_col, value_col + #value, vg } -- the VALUE (after the 1-space gap)
     end
 
@@ -1065,7 +1117,7 @@ local function connection_info(conn)
             -- whenever a motion (or the mouse) tries to carry it left into the key boxes. Vertical movement is
             -- unrestricted; every value has ≥1 char so `value_col` is always a valid column on each row.
             if win and api.nvim_win_is_valid(win) then
-                pcall(api.nvim_win_set_cursor, win, { 1, value_col })
+                pcall(api.nvim_win_set_cursor, win, { 1, value_cols[1] })
             end
             api.nvim_create_autocmd("CursorMoved", {
                 buffer = buf,
@@ -1074,6 +1126,7 @@ local function connection_info(conn)
                         return
                     end
                     local pos = api.nvim_win_get_cursor(win)
+                    local value_col = value_cols[pos[1]] or value_cols[1]
                     if pos[2] < value_col then
                         pcall(api.nvim_win_set_cursor, win, { pos[1], value_col })
                     end

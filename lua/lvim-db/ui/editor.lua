@@ -724,7 +724,7 @@ local function pretty_key(lhs)
     if ll == " " then
         ll = "SPC "
     end
-    local s = lhs:gsub("<localleader>", ll):gsub("<[Cc]%-CR>", "⌃⏎"):gsub("<CR>", "⏎"):gsub("<Esc>", "Esc")
+    local s = lhs:gsub("<localleader>", ll):gsub("<[Cc]%-CR>", "\u{f0634}\u{f0311}"):gsub("<CR>", "\u{f0311}"):gsub("<Esc>", "Esc")
     return s
 end
 
