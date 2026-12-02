@@ -113,11 +113,10 @@ end
 ---@param group string
 ---@return string text, string? img_hl
 local function ui_icon(glyph, group)
-    local ok, iconlib = pcall(require, "lvim-utils.icons")
-    if glyph == "" or not (ok and iconlib.ui_text) then
+    if glyph == "" then
         return glyph, nil
     end
-    local t, h, img = iconlib.ui_text(glyph, group)
+    local t, h, img = require("lvim-utils.icons").ui_text(glyph, group)
     return t, img and h or nil
 end
 
@@ -1071,13 +1070,13 @@ local function connection_info(conn)
     -- BYTE length of each padded box is identical → one constant value column (`value_col`) to pin against.
     -- Where UI icons are images ("material") each icon is its image (two cells, many bytes — and not the same
     -- byte count for every image), so the widths come from what is drawn and the value column is kept PER ROW.
-    local ok_icons, iconlib = pcall(require, "lvim-utils.icons")
+    local iconlib = require("lvim-utils.icons")
     for _, r in ipairs(rows) do
         local kb = info_groups(r[4])
         local img_hl
         r[1], img_hl = ui_icon(r[1], kb)
         -- on the key box's tint: the image id in the foreground, the box's background behind it
-        r.img_hl = img_hl and (ok_icons and iconlib.on_bg({ image = true, hl = img_hl }, kb) or img_hl) or nil
+        r.img_hl = img_hl and (iconlib.on_bg({ image = true, hl = img_hl }, kb) or img_hl) or nil
     end
     local keyw = 0
     for _, r in ipairs(rows) do

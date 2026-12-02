@@ -101,17 +101,13 @@ local function legacy_dir()
     return config.data_dir or (vim.fn.stdpath("data") .. "/lvim-db")
 end
 
---- Open the legacy store (idempotent). Returns the handle, or nil when sqlite is absent.
----@return table?
+--- Open the legacy store (idempotent) and return its handle (not open when sqlite is absent).
+---@return table
 local function legacy_open()
     if legacy_store then
         return legacy_store
     end
-    local ok, mod = pcall(require, "lvim-utils.store")
-    if not ok then
-        return nil
-    end
-    legacy_store = mod.new({
+    legacy_store = require("lvim-utils.store").new({
         backend = "sqlite",
         name = "lvim-db",
         dir = legacy_dir(),
@@ -140,14 +136,11 @@ local legacy = {}
 
 function legacy.available()
     local s = legacy_open()
-    return s ~= nil and s:is_open()
+    return s:is_open()
 end
 
 function legacy.list_connections()
     local s = legacy_open()
-    if not s then
-        return {}
-    end
     local rows = s:find(CONNECTIONS)
     if type(rows) ~= "table" then
         return {}
@@ -164,9 +157,6 @@ end
 
 function legacy.get_connection(name)
     local s = legacy_open()
-    if not s then
-        return nil
-    end
     local rows = s:find(CONNECTIONS, { name = name })
     if type(rows) == "table" and rows[1] then
         return decode_conn(rows[1])
@@ -176,9 +166,6 @@ end
 
 function legacy.save_connection(name, driver, spec)
     local s = legacy_open()
-    if not s then
-        return false
-    end
     local payload = { driver = driver, spec = vim.json.encode(spec) }
     local existing = s:find(CONNECTIONS, { name = name })
     if type(existing) == "table" and existing[1] then
@@ -191,17 +178,11 @@ end
 
 function legacy.remove_connection(name)
     local s = legacy_open()
-    if not s then
-        return false
-    end
     return s:remove(CONNECTIONS, { name = name })
 end
 
 function legacy.list_queries(conn)
     local s = legacy_open()
-    if not s then
-        return {}
-    end
     local rows = s:find(QUERIES, { conn = conn })
     if type(rows) ~= "table" then
         return {}
@@ -214,9 +195,6 @@ end
 
 function legacy.get_query(conn, name)
     local s = legacy_open()
-    if not s then
-        return nil
-    end
     local rows = s:find(QUERIES, { conn = conn, name = name })
     if type(rows) == "table" and rows[1] then
         return rows[1]
@@ -226,9 +204,6 @@ end
 
 function legacy.save_query(conn, name, sql)
     local s = legacy_open()
-    if not s then
-        return false
-    end
     local existing = s:find(QUERIES, { conn = conn, name = name })
     if type(existing) == "table" and existing[1] then
         return s:update(QUERIES, { conn = conn, name = name }, { sql = sql, updated_at = os.time() })
@@ -238,17 +213,11 @@ end
 
 function legacy.delete_query(conn, name)
     local s = legacy_open()
-    if not s then
-        return false
-    end
     return s:remove(QUERIES, { conn = conn, name = name })
 end
 
 function legacy.record(entry)
     local s = legacy_open()
-    if not s then
-        return false
-    end
     return s:insert(HISTORY, {
         conn = entry.conn,
         driver = entry.driver,
@@ -262,9 +231,6 @@ end
 
 function legacy.history(limit)
     local s = legacy_open()
-    if not s then
-        return {}
-    end
     local rows = s:find(HISTORY)
     if type(rows) ~= "table" then
         return {}

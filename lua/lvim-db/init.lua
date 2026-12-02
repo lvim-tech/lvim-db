@@ -59,14 +59,7 @@ end
 --- Merge user options into the live config (in place).
 ---@param opts? LvimDbConfig
 function M.setup(opts)
-    local ok_utils, utils = pcall(require, "lvim-utils.utils")
-    if ok_utils and utils.merge then
-        utils.merge(config, opts or {})
-    elseif opts then
-        for k, v in pairs(opts) do
-            config[k] = v
-        end
-    end
+    require("lvim-utils.utils").merge(config, opts or {})
     ensure_state_router()
     -- Surface daemon logs (notably the "NOT encrypted" warning) in the editor —
     -- the user's requirement that an unencrypted link is never silent.
@@ -81,10 +74,7 @@ function M.setup(opts)
         end)
     end)
     -- Self-theme from the live palette (re-applied on ColorScheme / palette sync).
-    local ok_hl, hl = pcall(require, "lvim-utils.highlight")
-    if ok_hl and hl.bind then
-        hl.bind(require("lvim-db.highlights").build)
-    end
+    require("lvim-utils.highlight").bind(require("lvim-db.highlights").build)
     -- Register the `db/` parent with the wallet (if installed), so `:LvimKeyring` renders db connection
     -- secrets under a database icon + accent. pcall-guarded: lvim-db never hard-depends on lvim-keyring.
     pcall(function()
@@ -93,17 +83,13 @@ function M.setup(opts)
     -- Self-register the plugin's PANELS with the shared cursor module as `panel_ft` (persistent side
     -- panels: the hardware cursor is hidden ONLY while the drawer / result dock is the CURRENT window, and
     -- shown again in the code beside it) — so the user's central cursor config need not name our filetypes.
-    local ok_cursor, cursor = pcall(require, "lvim-utils.cursor")
-    if ok_cursor and cursor.register then
-        cursor.register({ panel_ft = { "lvim-db-drawer", "lvim-db-result" } })
-    end
-    -- Register the schema completion source with lvim-cmp (pcall — lvim-cmp is optional): the
+    require("lvim-utils.cursor").register({ panel_ft = { "lvim-db-drawer", "lvim-db-result" } })
+    -- Register the schema completion source with lvim-cmp (a failed registration must not abort setup): the
     -- query editor completes schema/object names and, after `object.`, its columns — served by
     -- the daemon (see lvim-db.cmp). Priority ABOVE the lsp source: the daemon knows the REAL
     -- schema of the active connection; a generic SQL server only knows its keywords.
-    pcall(function()
-        require("lvim-cmp").register_source(require("lvim-db.cmp"), { priority = 110, min_keyword_length = 1 })
-    end)
+    local cmp = require("lvim-cmp")
+    pcall(cmp.register_source, require("lvim-db.cmp"), { priority = 110, min_keyword_length = 1 })
     require("lvim-db.commands").setup()
 end
 

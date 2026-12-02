@@ -33,10 +33,14 @@ package.path = table.concat({
     package.path,
 }, ";")
 
--- The views are drawn by lvim-ui and lean on lvim-utils, so the specs that
--- render need them on the runtimepath: an explicit $LVIM_UI_DIR / $LVIM_UTILS_DIR
--- first, else the sibling checkout a developer actually has.
-for _, dep in ipairs({ { "LVIM_UI_DIR", "lvim-ui" }, { "LVIM_UTILS_DIR", "lvim-utils" } }) do
+-- The required dependencies (pack.lua, and lvim-cmp's own lvim-fuzzy-nvim) go on the runtimepath: an
+-- explicit $LVIM_*_DIR first, else the sibling checkout a developer actually has.
+for _, dep in ipairs({
+    { "LVIM_UI_DIR", "lvim-ui" },
+    { "LVIM_UTILS_DIR", "lvim-utils" },
+    { "LVIM_CMP_DIR", "lvim-cmp" },
+    { "LVIM_FUZZY_NVIM_DIR", "lvim-fuzzy-nvim" },
+}) do
     local dir = vim.env[dep[1]]
     if not dir or dir == "" then
         dir = vim.fs.normalize(root .. "/../" .. dep[2])

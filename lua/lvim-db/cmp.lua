@@ -13,7 +13,7 @@
 -- completion never opens a connection as a side effect (an unconnected active connection
 -- simply completes nothing).
 --
--- Registered from `setup()` (pcall — lvim-cmp is optional); disable it via lvim-cmp's own
+-- Registered from `setup()` (lvim-cmp is a required dependency); disable it via lvim-cmp's own
 -- per-source config: `sources = { ["lvim-db"] = { enabled = false } }`.
 --
 ---@module "lvim-db.cmp"
