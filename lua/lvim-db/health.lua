@@ -189,12 +189,32 @@ local function check_store(h)
     end
 end
 
+--- Report the required plugins.
+---@param h table
+---@return boolean ok  every one of them loads
+local function check_deps(h)
+    local all = true
+    for _, dep in ipairs({ { "lvim-utils", "lvim-utils.utils" }, { "lvim-ui", "lvim-ui" }, { "lvim-cmp", "lvim-cmp" } }) do
+        if pcall(require, dep[2]) then
+            h.ok(dep[1] .. " found")
+        else
+            h.error(dep[1] .. " not found — required")
+            all = false
+        end
+    end
+    return all
+end
+
 --- Entry point for `:checkhealth lvim-db`.
 function M.check()
     local h = vim.health
     h.start("lvim-db")
 
+    local deps = check_deps(h)
     check_config(h)
+    if not deps then
+        return
+    end
     check_daemon(h)
     check_store(h)
 end

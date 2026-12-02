@@ -49,15 +49,33 @@ without touching the core or any Lua.
   - Neovim 0.12+
   - lvim-utils   (palette, store, UI helpers)
   - lvim-ui      (windowed UI primitives)
+  - lvim-cmp     (schema completion in the query editor)
   - lode         (the database engine) + a Rust toolchain (cargo) to build it
   - sqlite.lua   (optional) — only for the LEGACY local store, used when no
                  engine with a store is found
+  - lvim-installer, lvim-ts (optional) — the editor grammars
+  - lvim-keyring (optional) — the secret wallet
+  - lvim-msgarea (optional) — the message area
 
 ==============================================================================
 3. INSTALL / BUILD                                        *lvim-db-install*
 
 Install with the lvim-tech installer (lvim-installer) or Neovim's native
-|vim.pack| and call setup(). Then install the engine ONCE — it is a separate
+|vim.pack| and call setup(): >lua
+  vim.pack.add({
+      { src = "https://github.com/lvim-tech/lvim-utils" },
+      { src = "https://github.com/lvim-tech/lvim-ui" },
+      { src = "https://github.com/lvim-tech/lvim-fuzzy-nvim" },
+      { src = "https://github.com/lvim-tech/lvim-cmp" },
+      { src = "https://github.com/lvim-tech/lvim-db" },
+  })
+  require("lvim-db").setup()
+<
+lvim-pack reads `lua/lvim-db/pack.lua` and installs the required plugins by itself;
+other plugin managers do not, so list them.
+lvim-fuzzy (needed by lvim-cmp) has a native library: `sh native/build.sh`.
+
+Then install the engine ONCE — it is a separate
 project, shared with the lode desktop client: >sh
 
   git clone https://github.com/lvim-tech/lode

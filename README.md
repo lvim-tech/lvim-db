@@ -44,22 +44,31 @@ scripts/build --features oracle   # in the lode checkout
 - Neovim 0.12+
 - [lvim-utils](https://github.com/lvim-tech/lvim-utils) — palette, store, UI helpers
 - [lvim-ui](https://github.com/lvim-tech/lvim-ui) — the windowed UI primitives
+- [lvim-cmp](https://github.com/lvim-tech/lvim-cmp) — schema completion in the query editor
 - [lode](https://github.com/lvim-tech/lode) — the database engine (`loded`), plus a
   Rust toolchain (`cargo`) to build it
 - `sqlite.lua` (optional) — only for the LEGACY local store, used when no engine
   with a store is found
+- Optional: [lvim-installer](https://github.com/lvim-tech/lvim-installer) and
+  [lvim-ts](https://github.com/lvim-tech/lvim-ts) (editor grammars),
+  [lvim-keyring](https://github.com/lvim-tech/lvim-keyring) (the secret wallet),
+  [lvim-msgarea](https://github.com/lvim-tech/lvim-msgarea) (the message area)
 
 ## Install
 
 Install with the lvim-tech installer (**lvim-installer**) or Neovim's native
 `vim.pack`, then install the engine.
 
-Native `vim.pack`:
+Native `vim.pack`. lvim-pack reads `lua/lvim-db/pack.lua` and installs the required plugins by itself;
+other plugin managers do not, so list them. lvim-fuzzy (needed by lvim-cmp) also has a native library to
+build with `sh native/build.sh`.
 
 ```lua
 vim.pack.add({
     { src = "https://github.com/lvim-tech/lvim-utils" },
     { src = "https://github.com/lvim-tech/lvim-ui" },
+    { src = "https://github.com/lvim-tech/lvim-fuzzy-nvim" },
+    { src = "https://github.com/lvim-tech/lvim-cmp" },
     { src = "https://github.com/lvim-tech/lvim-db" },
 })
 

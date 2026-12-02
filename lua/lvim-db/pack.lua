@@ -13,5 +13,6 @@ return {
         "lvim-tech/lvim-keyring",
         "lvim-tech/lvim-msgarea",
         "lvim-tech/lvim-ts",
+        "kkharji/sqlite.lua",
     },
 }
