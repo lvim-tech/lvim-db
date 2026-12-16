@@ -363,7 +363,9 @@ local function render()
         if connected then
             lock = (conn.encrypted or conn.tunneled) and LOCK or UNLOCK -- link encrypted (TLS/tunnel) vs plaintext
         end
-        local suffix = ("(%s)"):format(conn.driver)
+        local suffix = conn.env and ("(%s · %s)"):format(conn.driver, conn.env:upper()) or ("(%s)"):format(conn.driver)
+        -- PROD is the one tag that must be impossible to miss: the whole suffix takes the error colour.
+        local suffix_hl = conn.env == "prod" and "DiagnosticError" or "LvimDbConnMeta"
         push_row(
             lines,
             hls,
@@ -378,7 +380,7 @@ local function render()
             lock ~= "" and lock or nil, -- the lock glyph
             "LvimDbConnMeta", -- tail_hl (lock)
             "LvimDbCaret", -- caret_hl (the ▸/▾ before the name — same yellow caret group as every other row)
-            "LvimDbConnMeta" -- suffix_hl (the (driver) type)
+            suffix_hl -- suffix_hl (the (driver · ENV) type)
         )
 
         -- The saved-queries BRANCH — metadata, so it shows under an expanded connection REGARDLESS of the
@@ -582,6 +584,9 @@ local function load_connections()
         else
             state.conns[s.name].driver = s.driver
         end
+        -- The environment tag (dev / test / stage / prod) rides in the spec; the tree shows it next to the name.
+        local env = type(s.spec) == "table" and s.spec.env or nil
+        state.conns[s.name].env = (type(env) == "string" and env ~= "") and env or nil
     end
     for name in pairs(state.conns) do
         if not seen[name] then
@@ -639,6 +644,62 @@ local function load_schema(conn)
             M.refresh()
         end)
     end)
+end
+
+--- Public: READ the saved connections again and re-render. `refresh` only repaints what the drawer already
+--- holds, so a connection saved, renamed or removed from the form did not appear (or did not go away) until
+--- the drawer was closed and opened again. A no-op when the drawer is closed: `open` loads them anyway.
+function M.reload()
+    if not M.is_open() then
+        return
+    end
+    load_connections()
+    M.refresh()
+end
+
+--- Public: a saved connection was RENAMED. The drawer's entry — its live session, expansion and tree — moves
+--- to the new name, and so does the editor's binding; a reload that only re-read the list dropped the old
+--- entry with its conn_id, leaving the session open in the engine with nothing holding it.
+---@param from string
+---@param to string
+function M.rename(from, to)
+    local c = state.conns[from]
+    if c and not state.conns[to] then
+        state.conns[from] = nil
+        c.name = to
+        state.conns[to] = c
+    end
+    local ok, editor = pcall(require, "lvim-db.ui.editor")
+    if ok and editor.active_conn and editor.active_conn() == from then
+        editor.set_active(to)
+    end
+end
+
+--- Public: connect `name` again with its spec as saved now — after an edit, a live connection still runs on
+--- the spec it was opened with. The old link is let go of first; the schema is read again from the new one.
+---@param name string
+function M.reconnect(name)
+    local conn = state.conns[name]
+    if not conn then
+        return
+    end
+    local db = require("lvim-db")
+    local old = conn.conn_id
+    conn.conn_id, conn.nodes = nil, nil
+    -- Connected again whether or not the row is expanded: somebody who said "reconnect" to a live connection
+    -- meant it to be live afterwards, not closed. (load_schema connects and reads the tree; a collapsed row
+    -- just does not show it.)
+    local function again()
+        load_schema(conn)
+        M.refresh()
+    end
+    if old then
+        db.disconnect(old, function()
+            vim.schedule(again)
+        end)
+    else
+        again()
+    end
 end
 
 --- Re-read the schema of a LIVE connection, because a statement changed it.
@@ -799,8 +860,14 @@ end
 --- caller can fall through to what the key means elsewhere.
 ---@param row table
 ---@return boolean handled
-local function schema_ops(row)
+local function schema_ops(row, intent)
     local scope, ctx = scope_of(row)
+    -- MAKING an index is done to columns (the op is declared with the column scope), so `a` on the Indexes
+    -- branch, or on an index, asks for the column-scoped ops — it offered only "drop this index" before.
+    if intent == "add" and scope == "index" then
+        scope = "column"
+        ctx = { schema = ctx.schema, table = ctx.table }
+    end
     if not (scope and ctx and row.conn) then
         return false
     end
@@ -808,7 +875,7 @@ local function schema_ops(row)
         vim.notify("lvim-db: connect first — the schema changes come from the engine", vim.log.levels.WARN)
         return true
     end
-    require("lvim-db.ui.ddl").menu(row.conn, ctx, scope)
+    require("lvim-db.ui.ddl").menu(row.conn, ctx, scope, intent)
     return true
 end
 
@@ -1137,9 +1204,12 @@ end
 
 --- The focused row's connect-state, for the context footer: a DISCONNECTED / CONNECTED connection row, or
 --- "none" for anything else (a schema / object / column / the empty state).
----@return "connected"|"disconnected"|"none"
+---@return "connected"|"disconnected"|"schema"|"none"
 local function focused_ctx()
     local row = current_row()
+    if row and row.kind ~= "connection" and row.conn and row.conn.conn_id and scope_of(row) then
+        return "schema"
+    end
     if not (row and row.kind == "connection" and row.conn) then
         return "none"
     end
@@ -1157,6 +1227,27 @@ local function build_footer(ctx)
     if ctx == "disconnected" and k.action then
         items[#items + 1] =
             surface.button({ name = "connect", key = k.action, style = "action", run = default_action }, "action")
+    elseif ctx == "schema" then
+        -- On a column, an index, a table: the schema changes the engine declares for it. Shown, because
+        -- they were reachable only by knowing that a/e/x meant something here.
+        local function chip(key, name, intent)
+            if key then
+                items[#items + 1] = surface.button({
+                    name = name,
+                    key = key,
+                    style = "action",
+                    run = function()
+                        local row = current_row()
+                        if row then
+                            schema_ops(row, intent)
+                        end
+                    end,
+                }, "action")
+            end
+        end
+        chip(k.add, "add", "add")
+        chip(k.edit, "change", "edit")
+        chip(k.delete, "drop", "delete")
     elseif ctx == "connected" and k.disconnect then
         items[#items + 1] = surface.button(
             { name = "disconnect", key = k.disconnect, style = "action", run = disconnect_row },
@@ -1217,7 +1308,7 @@ local function set_keys(chassis_map)
     -- connection row they keep their old meanings: add, edit and delete a saved connection.
     map(k.add, function()
         local row = current_row()
-        if row and row.kind ~= "connection" and schema_ops(row) then
+        if row and row.kind ~= "connection" and schema_ops(row, "add") then
             return
         end
         require("lvim-db.ui.form").open()
@@ -1227,12 +1318,12 @@ local function set_keys(chassis_map)
         if row and row.kind == "connection" then
             require("lvim-db.ui.form").open(row.conn.name)
         elseif row then
-            schema_ops(row)
+            schema_ops(row, "edit")
         end
     end)
     map(k.delete, function()
         local row = current_row()
-        if row and row.kind ~= "connection" and schema_ops(row) then
+        if row and row.kind ~= "connection" and schema_ops(row, "delete") then
             return
         end
         if row and row.kind == "connection" then
@@ -1244,12 +1335,38 @@ local function set_keys(chassis_map)
                         -- Drop the LIVE daemon link (and any SSH tunnel it owns) before forgetting the row —
                         -- else load_connections discards the conn_id and the daemon keeps the connection open
                         -- until it exits.
+                        local name = row.conn.name
+                        -- The answer is READ: a refused remove used to look exactly like a done one. And the
+                        -- link is let go of only once the remove is done — a refused delete must not close
+                        -- a session the drawer still shows as open.
+                        if not require("lvim-db").store.remove_connection(name) then
+                            vim.notify(("lvim-db: could not delete '%s'"):format(name), vim.log.levels.ERROR)
+                            return
+                        end
                         if row.conn.conn_id then
                             require("lvim-db").disconnect(row.conn.conn_id, function() end)
                         end
-                        require("lvim-db").store.remove_connection(row.conn.name)
                         load_connections()
                         render()
+                        -- The secret the form stored for it stays in the wallet unless asked: it may be shared.
+                        local ok_kr, kr = pcall(require, "lvim-keyring")
+                        if ok_kr and kr.delete then
+                            vim.schedule(function()
+                                require("lvim-ui").confirm({
+                                    title = "Wallet",
+                                    message = ("Also remove the secret 'db/%s' from the wallet, if it is there?"):format(name),
+                                    callback = function(also)
+                                        if also then
+                                            kr.delete("db/" .. name, function(ok, err)
+                                                if not ok and err then
+                                                    vim.notify("lvim-db: keyring — " .. err, vim.log.levels.WARN)
+                                                end
+                                            end)
+                                        end
+                                    end,
+                                })
+                            end)
+                        end
                     end
                 end,
             })

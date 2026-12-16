@@ -337,11 +337,47 @@ end
 --- nothing to change there, which is the honest answer for a key/value store and
 --- is said rather than left as a menu that opens empty.
 ---@param conn table   { name, driver }
+--- What an operation DOES, read from its stable word: it makes something, takes something away, or
+--- changes what is there. The keys ask by intent (`a` add, `x` delete, `e` edit) — the same meaning they
+--- have on every other row — and the menu offers what fits. One word per op, so a new op the engine declares
+--- lands in the right list without this file learning about it.
+---@param op string
+---@return "add"|"delete"|"edit"
+function M.intent_of(op)
+    op = tostring(op or "")
+    if op:match("^create") or op:match("^add") or op:match("^new") then
+        return "add"
+    end
+    if op:match("^drop") or op:match("^remove") or op:match("^delete") or op:match("^truncate") then
+        return "delete"
+    end
+    return "edit"
+end
+
+--- The ops of `scope` that fit `intent`; all of them when none fit (a key that does nothing is worse than a
+--- menu with one more line in it).
+---@param ops table[]
+---@param intent string?
+---@return table[]
+function M.filter(ops, intent)
+    if not intent then
+        return ops
+    end
+    local out = {}
+    for _, op in ipairs(ops) do
+        if M.intent_of(op.op) == intent then
+            out[#out + 1] = op
+        end
+    end
+    return #out > 0 and out or ops
+end
+
 ---@param ctx table    { schema?, table?, column?, index? }
 ---@param scope string "column" | "index" | "object" | "new"
-function M.menu(conn, ctx, scope)
+---@param intent? "add"|"delete"|"edit"  what the key that opened it asks for
+function M.menu(conn, ctx, scope, intent)
     local meta = proto.meta(conn.driver)
-    local ops = proto.ops_for(meta, scope)
+    local ops = M.filter(proto.ops_for(meta, scope), intent)
     if #ops == 0 then
         vim.notify(
             ("lvim-db: %s declares no schema changes here"):format(conn.driver),
@@ -378,6 +414,13 @@ function M.menu(conn, ctx, scope)
                 cb()
             end)
         end)
+    end
+    -- One operation is not a choice: its form opens straight away.
+    if #ops == 1 then
+        with_lists(function()
+            M.open(conn, ctx, ops[1])
+        end)
+        return
     end
     local items = {}
     for _, op in ipairs(ops) do

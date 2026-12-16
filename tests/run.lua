@@ -168,6 +168,7 @@ for _, spec in ipairs({
     "store_spec.lua",
     "form_spec.lua",
     "engine_spec.lua",
+    "form_open_spec.lua",
 }) do
     dofile(root .. "/tests/" .. spec)
 end

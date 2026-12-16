@@ -114,3 +114,25 @@ it("offers nothing to pick where the engine declared nothing", function()
     local rows = ddl.rows_for(ADD_COLUMN, bare)
     eq(nil, rows[2]._picks, "a store with no column types is offered no type")
 end)
+
+describe("the schema keys ask by intent")
+
+it("files each declared op under what it does", function()
+    local ddl = require("lvim-db.ui.ddl")
+    eq("add", ddl.intent_of("add_column"))
+    eq("add", ddl.intent_of("create_index"))
+    eq("add", ddl.intent_of("add_field"))
+    eq("delete", ddl.intent_of("drop_index"))
+    eq("delete", ddl.intent_of("remove_field"))
+    eq("edit", ddl.intent_of("rename_field"))
+    eq("edit", ddl.intent_of("retype_column"))
+end)
+
+it("offers what fits the key, and everything when nothing does", function()
+    local ddl = require("lvim-db.ui.ddl")
+    local ops = { { op = "add_column" }, { op = "rename_column" }, { op = "drop_column" } }
+    eq({ { op = "drop_column" } }, ddl.filter(ops, "delete"))
+    eq(ops, ddl.filter({ { op = "add_column" }, { op = "rename_column" }, { op = "drop_column" } }, nil))
+    local only_drop = { { op = "drop_index" } }
+    eq(only_drop, ddl.filter(only_drop, "add"), "a key with nothing of its kind still shows what there is")
+end)

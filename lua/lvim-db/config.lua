@@ -207,8 +207,11 @@ return {
         },
         form = {
             test = "t",
+            test_all = "T", -- every layer in turn (endpoint → proxy → tunnel → tls → auth), stopping at the first that fails
             save = "s",
             close = "q",
+            pick_keyring = "P", -- Auth tab: pick a wallet entry for the secret (names only — no value is read)
+            add_hook = "a", -- Hooks tab: add a hook
             keyring = "K", -- Auth tab: store the secret in the lvim-keyring wallet + set the field to {{ vault … }}
         },
     },

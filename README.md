@@ -205,6 +205,7 @@ require("lvim-db").setup({
         -- the connection form (one footer band per tab)
         form = {
             test = "t", -- test the ACTIVE tab's layer
+            test_all = "T", -- every layer in turn, stopping at the first that fails
             save = "s", -- save the connection (from any tab)
             close = "q",
             keyring = "K", -- Auth tab: store the secret in lvim-keyring + set the field to {{ vault … }}

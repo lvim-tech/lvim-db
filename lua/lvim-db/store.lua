@@ -477,15 +477,62 @@ end
 ---@param driver string
 ---@param spec table  { params, auth, tls, tunnel } — secrets kept as templates
 ---@return boolean
-function M.save_connection(name, driver, spec)
+---@param group string|false|nil  the folder: a name files it there, `false` takes it out of one, nil leaves it as it is
+function M.save_connection(name, driver, spec, group)
     local m = resolve()
     if m == "legacy" then
         return legacy.save_connection(name, driver, spec)
     elseif m == "none" then
         return false
     end
-    local r = call("store.connections.save", { name = name, driver = driver, spec = spec })
+    local p = { name = name, driver = driver, spec = spec }
+    -- ABSENT leaves the folder alone (the engine tells absent from null), so a save from a form that shows
+    -- no folder never empties one.
+    if group == false then
+        p.group = vim.NIL
+    elseif group ~= nil then
+        p.group = group
+    end
+    local r = call("store.connections.save", p)
     return r ~= nil and r.saved == true
+end
+
+--- Rename a saved connection, moving everything filed under its name (saved queries, charts, dashboards,
+--- scripts) in one engine transaction. Saving under the new name and removing the old — what the form did —
+--- left all of those pointing at a name that no longer existed. Returns success and the error.
+---@param from string
+---@param to string
+---@return boolean ok
+---@return string? err
+function M.rename_connection(from, to)
+    local m = resolve()
+    if m == "legacy" then
+        -- The legacy store has no rename: a copy under the new name, its saved queries moved with it, and a
+        -- removal of the old one.
+        local c = legacy.get_connection(from)
+        if not c then
+            return false, ("no saved connection '%s'"):format(from)
+        end
+        if legacy.get_connection(to) then
+            return false, ("'%s' already exists"):format(to)
+        end
+        if not legacy.save_connection(to, c.driver, c.spec) then
+            return false, "the legacy store refused the write"
+        end
+        for _, q in ipairs(legacy.list_queries(from)) do
+            legacy.save_query(to, q.name, q.sql)
+            legacy.delete_query(from, q.name)
+        end
+        legacy.remove_connection(from)
+        return true, nil
+    elseif m ~= "engine" then
+        return false, "no store is available"
+    end
+    local _, err = rpc("store.connections.rename", { from = from, to = to })
+    if err then
+        return false, tostring(err)
+    end
+    return true, nil
 end
 
 --- Delete a saved connection by name. Returns success.

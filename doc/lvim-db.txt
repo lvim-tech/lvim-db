@@ -152,7 +152,7 @@ setup() merges your options into the live config. The full defaults: >lua
               help = "<localleader>?",
           },
           form = {
-              test = "t", save = "s", close = "q",
+              test = "t", test_all = "T", save = "s", close = "q",
               keyring = "K",          -- Auth tab: store the secret in lvim-keyring
           },
       },
