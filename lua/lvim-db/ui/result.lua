@@ -1698,6 +1698,86 @@ local function edit_popup()
     end)
 end
 
+-- ── viewing a row ────────────────────────────────────────────────────────────
+
+--- A value as the lines the viewer shows: whole (never cut or flattened), a document or a JSON value
+--- pretty-printed.
+---@param raw any
+---@param coltype string?
+---@return string[] lines, string? hl
+local function view_lines(raw, coltype)
+    local text, hl = cell_display(raw)
+    local json_col = type(coltype) == "string" and coltype:upper():find("JSON") ~= nil
+    -- a text column holding a document counts too, but only when it really parses as one
+    if text:match("^%s*[%[{]") and (type(raw) == "table" or json_col or pcall(vim.json.decode, text)) then
+        local ok, pretty = pcall(pretty_json, text)
+        if ok then
+            text = pretty
+        end
+    end
+    -- a carriage return or a NUL has no place in a buffer line
+    text = text:gsub("\r\n?", "\n"):gsub("%z", " ")
+    return vim.split(text, "\n", { plain = true }), hl
+end
+
+--- `view_row`: the whole focused record, read-only — a column name and its full value, one under the other.
+--- Long values wrap under the value column, so nothing runs off to the right.
+local function view_row()
+    if state.view ~= "result" then
+        return
+    end
+    local g = state.grid
+    local ri = api.nvim_win_get_cursor(0)[1]
+    local row = state.page and state.page.rows and state.page.rows[ri]
+    if not (row and g and g.rows[ri]) then
+        return
+    end
+    local key_w = 0
+    for _, col in ipairs(g.cols) do
+        key_w = math.max(key_w, strwidth(col.name))
+    end
+    local indent = key_w + 4 -- the name box (a space each side) and two cells of air
+    local lines, hls = {}, {}
+    for ci, col in ipairs(g.cols) do
+        local values, hl = view_lines(row[ci], col.type)
+        local name = " " .. pad_cells(col.name, key_w) .. " "
+        for i, value in ipairs(values) do
+            local head = i == 1 and (name .. "  ") or string.rep(" ", indent)
+            if i == 1 then
+                hls[#hls + 1] = { #lines, 0, #name, "LvimDbRowKey" }
+            end
+            if hl then
+                hls[#hls + 1] = { #lines, #head, #head + #value, hl }
+            end
+            lines[#lines + 1] = head .. value
+        end
+    end
+    -- the height the wrapped lines take, so a record that fits the screen is shown without scrolling
+    local avail = math.max(1, vim.o.columns - 2)
+    local height = 0
+    for _, line in ipairs(lines) do
+        local w = strwidth(line)
+        height = height + (w <= avail and 1 or 1 + math.ceil((w - avail) / math.max(1, avail - indent)))
+    end
+    local object = state.origin and state.origin.object
+    require("lvim-ui").info(lines, {
+        title = object and ("Row — %s"):format(object) or "Row",
+        title_pos = "center",
+        highlights = hls,
+        width = 1.0,
+        -- a given height is the whole frame's: its title, footer and the air around them take six rows
+        height = math.min(height + 6, math.floor(vim.o.lines * 0.8)),
+        wrap = true,
+        on_open = function(_, win)
+            if win and api.nvim_win_is_valid(win) then
+                vim.wo[win].linebreak = true
+                vim.wo[win].breakindent = true
+                vim.wo[win].breakindentopt = "shift:" .. indent .. ",min:1"
+            end
+        end,
+    })
+end
+
 -- ── adding and removing a row ────────────────────────────────────────────────
 --
 -- Both go through the engine's `row.write`, the same door an edit goes through:
@@ -1854,6 +1934,7 @@ local HELP = {
     { "prev_page", "result: previous page" },
     { "next_column", "result: jump to the next column" },
     { "prev_column", "result: jump to the previous column" },
+    { "view_row", "result: view the whole record (read-only)" },
     { "edit_row", "result: lock the focused row for editing" },
     { "edit_popup", "result: edit the focused row in a popup (every field)" },
     { "new_row", "result: add a row (a form over the object's columns)" },
@@ -1984,7 +2065,7 @@ local function browse_footer()
         bars = {
             surface.bar({
                 { "prev", "next" },
-                { "edit", "edit_popup" },
+                { "view_row", "edit", "edit_popup" },
                 -- Adding and removing sit in their own group, beside editing but not inside it: they are
                 -- writes of a different KIND, and a chip that reads `add  remove` next to `edit  edit row`
                 -- says that without a word.
@@ -2011,6 +2092,13 @@ local function browse_footer()
                 -- Wrapped, never `run = edit_row` directly: the bar invokes `run(surface_state)`, and
                 -- `edit_row`'s first param is now `after` (a continuation) — the state table would be called
                 -- as one. `edit_popup` ignores extra args, but wrap it too for symmetry.
+                view_row = {
+                    name = "view",
+                    key = k.view_row or nil,
+                    run = function()
+                        view_row()
+                    end,
+                },
                 edit = {
                     name = "edit",
                     key = k.edit_row or nil,
@@ -2248,6 +2336,7 @@ local function open_dock()
             edit_row()
         end)
         map(k.edit_popup, edit_popup)
+        map(k.view_row, view_row)
         map(k.new_row, new_row)
         map(k.delete_row, delete_row)
         -- "start typing here", the way i/a mean it everywhere else: open the field under the cursor, taking

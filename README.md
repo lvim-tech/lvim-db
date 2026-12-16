@@ -181,9 +181,10 @@ require("lvim-db").setup({
             cancel = "x", -- call log: cancel the focused running call
             next_page = "n",
             prev_page = "p",
-            next_column = "<C-n>", -- jump to the next column (scrolls it into view)
-            prev_column = "<C-p>", -- jump to the previous column
+            next_column = { "<C-n>", "<Tab>" }, -- jump to the next column (scrolls it into view)
+            prev_column = { "<C-p>", "<S-Tab>" }, -- jump to the previous column
             edit_row = "e", -- LOCK the focused row for editing
+            view_row = "v", -- view the whole record (read-only)
             edit_popup = "E", -- edit the focused row in a popup (every field at once)
             edit_cell = "<CR>", -- editing: open the field under the cursor, on the cell
             insert_cell = { "i", "a" }, -- start editing the field under the cursor (locks the row)
@@ -428,7 +429,7 @@ A bottom dock spanning the full width. Its header carries, on one row, the **tit
 **result grid** and the **call log**, switchable with `r` / `L` (or by clicking the tab). Each view carries
 its **own footer buttons**:
 
-- Result: `n` / `p` — next / previous PAGE · `<C-n>` / `<C-p>` — next / previous column · `e` / `E` —
+- Result: `n` / `p` — next / previous PAGE · `<C-n>` `<Tab>` / `<C-p>` `<S-Tab>` — next / previous column · `v` — view the record · `e` / `E` —
   edit the focused row · `y` — yank the page as TSV · `Y` — export · `q` — close
 - Call log: one row per call with a state accent (running / done / failed). With result caching on (the
   default), `<CR>` **opens the focused call's cached result** — no re-execution — and `R` **re-runs** it as a

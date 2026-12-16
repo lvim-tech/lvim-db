@@ -56,9 +56,10 @@
 ---@field cancel     string|false  Call log: cancel the focused running call
 ---@field next_page  string|false  Result: next page
 ---@field prev_page  string|false  Result: previous page
----@field next_column string|false Result: jump to the next column (scrolls it into view)
----@field prev_column string|false Result: jump to the previous column
+---@field next_column string|string[]|false Result: jump to the next column (scrolls it into view)
+---@field prev_column string|string[]|false Result: jump to the previous column
 ---@field edit_row   string|false  Result: LOCK the focused row for editing
+---@field view_row string|false    Result: view the whole focused record (read-only)
 ---@field edit_popup string|false  Result: edit the focused row in a popup (every column at once)
 ---@field edit_cell  string|false  Editing: open the field under the cursor in a popup on the cell
 ---@field insert_cell string|string[]|false  Result: start editing the field under the cursor (locks the row)
@@ -171,9 +172,10 @@ return {
             -- Jump the cursor to the next column's first cell and scroll that column into view. A CHORD, not
             -- a letter: it is the one result key that stays live INSIDE edit mode (where the buffer is
             -- modifiable and every bare letter is typing).
-            next_column = "<C-n>",
-            prev_column = "<C-p>", -- jump to the PREVIOUS column (mirror of next_column)
+            next_column = { "<C-n>", "<Tab>" },
+            prev_column = { "<C-p>", "<S-Tab>" }, -- jump to the PREVIOUS column (mirror of next_column)
             edit_row = "e", -- LOCK the focused row for editing (its fields then open one at a time)
+            view_row = "v", -- show the whole focused record in a read-only popup
             edit_popup = "E", -- edit the focused row in a popup — every column at once, full values
             -- A row is ADDED and REMOVED with capitals, beside `E`. The lower-case letters in the grid are
             -- motions, `x` is already "cancel the running call" in the log, and `i`/`a` mean "start typing in

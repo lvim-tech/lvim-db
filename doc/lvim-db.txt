@@ -134,9 +134,10 @@ setup() merges your options into the live config. The full defaults: >lua
               view_result = "r", view_log = "L",
               rerun = "<CR>", cancel = "x",
               next_page = "n", prev_page = "p",
-              next_column = "<C-n>",  -- jump to the next column
-              prev_column = "<C-p>",  -- jump to the previous column
+              next_column = { "<C-n>", "<Tab>" },  -- jump to the next column
+              prev_column = { "<C-p>", "<S-Tab>" },  -- jump to the previous column
               edit_row = "e",         -- LOCK the focused row for editing
+              view_row = "v",         -- view the whole record (read-only)
               edit_popup = "E",       -- edit the row in a popup (every field)
               edit_cell = "<CR>",     -- editing: open the field on the cell
               insert_cell = { "i", "a" }, -- edit the field (locks the row)
@@ -438,7 +439,7 @@ Result dock — a full-width bottom dock. Its header shows the TITLE on the left
 (`database 󰅂 object` for a table/collection browse, the connection for an ad-hoc
 query) and a COUNTER on the right (`1–50/536` — which rows of the total are
 loaded). Below it, two tabs (1/2 or r/L switch):
-  Result: n / p next / previous PAGE, <C-n> / <C-p> next / previous column, e / E
+  Result: n / p next / previous PAGE, <C-n> <Tab> / <C-p> <S-Tab> next / previous column, v view the record, e / E
   edit the focused row, y yank the page as TSV, Y export, q close.
   Call log: one row per call with a state accent; <CR> re-runs a call, x cancels
   a running one.
