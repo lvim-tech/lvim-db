@@ -46,7 +46,7 @@ without touching the core or any Lua.
 ==============================================================================
 2. REQUIREMENTS                                      *lvim-db-requirements*
 
-  - Neovim 0.12+
+  - Neovim 0.13+
   - lvim-utils   (palette, store, UI helpers)
   - lvim-ui      (windowed UI primitives)
   - lvim-cmp     (schema completion in the query editor)

@@ -41,7 +41,7 @@ scripts/build --features oracle   # in the lode checkout
 
 ## Requirements
 
-- Neovim 0.12+
+- Neovim 0.13+
 - [lvim-utils](https://github.com/lvim-tech/lvim-utils) — palette, store, UI helpers
 - [lvim-ui](https://github.com/lvim-tech/lvim-ui) — the windowed UI primitives
 - [lvim-cmp](https://github.com/lvim-tech/lvim-cmp) — schema completion in the query editor
